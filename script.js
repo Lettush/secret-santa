@@ -20,40 +20,58 @@ function initSnow() {
 
 function showToast(msg) {
   const toast = document.getElementById("toast");
+  if (!toast) return;
   toast.textContent = msg;
   toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2500);
+  setTimeout(() => toast.classList.remove("show"), 3000);
 }
 
 function switchTab(tabName) {
   document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
   document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-  document.getElementById("tab-" + tabName).classList.add("active");
+
+  const targetPanel = document.getElementById("tab-" + tabName);
+  if (targetPanel) targetPanel.classList.add("active");
+
   if (tabName === "draw") {
-    document.querySelectorAll(".tab-btn")[0].classList.add("active");
+    const drawBtn = document.querySelectorAll(".tab-btn")[0];
+    if (drawBtn) drawBtn.classList.add("active");
   } else if (tabName === "reveal") {
-    document.getElementById("revealTabBtn").classList.add("active");
+    const revealBtn = document.getElementById("revealTabBtn");
+    if (revealBtn) revealBtn.classList.add("active");
+  }
+}
+
+async function parseJsonResponse(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Unexpected response (${res.status}) from server.`);
   }
 }
 
 async function fetchParticipants() {
   try {
     const res = await fetch("/api/participants");
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.error || "Failed to load participants");
     participants = data.participants || [];
     renderParticipants();
   } catch (err) {
-    showToast(err.message);
+    showToast(err.message || "Could not load participants.");
   }
 }
 
 function renderParticipants() {
   const list = document.getElementById("participantList");
+  if (!list) return;
+
   if (participants.length === 0) {
     list.innerHTML = `<p style="color:var(--muted); text-align:center;">No participants added yet. Add at least 3 people to draw names.</p>`;
     return;
   }
+
   list.innerHTML = participants
     .map((p) => {
       const statusText = p.hasWish
@@ -73,17 +91,17 @@ function renderParticipants() {
 }
 
 async function addParticipant() {
-  const nameInput = document.getElementById("pName");
-  const wishInput = document.getElementById("pWish");
-  const budgetInput = document.getElementById("pBudget");
-  const name = nameInput.value.trim();
-
-  if (!name) {
-    showToast("Please enter a participant name.");
-    return;
-  }
-
   try {
+    const nameInput = document.getElementById("pName");
+    const wishInput = document.getElementById("pWish");
+    const budgetInput = document.getElementById("pBudget");
+    const name = nameInput.value.trim();
+
+    if (!name) {
+      showToast("Please enter a participant name.");
+      return;
+    }
+
     const res = await fetch("/api/participants", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -93,7 +111,8 @@ async function addParticipant() {
         wish: wishInput.value.trim()
       })
     });
-    const data = await res.json();
+
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.error || "Could not add participant");
 
     nameInput.value = "";
@@ -101,7 +120,7 @@ async function addParticipant() {
     await fetchParticipants();
     showToast("Added to shared list!");
   } catch (err) {
-    showToast(err.message);
+    showToast(err.message || "Error adding participant.");
   }
 }
 
@@ -110,23 +129,24 @@ async function removeParticipant(id) {
     const res = await fetch(`/api/participants?id=${encodeURIComponent(id)}`, {
       method: "DELETE"
     });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.error || "Could not remove participant");
     await fetchParticipants();
+    showToast("Participant removed.");
   } catch (err) {
-    showToast(err.message);
+    showToast(err.message || "Error removing participant.");
   }
 }
 
 async function generateDraw() {
-  if (participants.length < 3) {
-    showToast("Add at least 3 participants for a Secret Santa draw!");
-    return;
-  }
-
   try {
+    if (participants.length < 3) {
+      showToast("Add at least 3 participants for a Secret Santa draw!");
+      return;
+    }
+
     const res = await fetch("/api/draw", { method: "POST" });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.error || "Draw failed");
 
     const linksContainer = document.getElementById("linksContainer");
@@ -147,16 +167,23 @@ async function generateDraw() {
     document.getElementById("linksOutput").style.display = "block";
     showToast("Secret Santa matches saved to database!");
   } catch (err) {
-    showToast(err.message);
+    showToast(err.message || "Error generating draw.");
   }
 }
 
 function copyText(text) {
-  navigator.clipboard.writeText(text).then(() => {
-    showToast("Link copied to clipboard!");
-  }).catch(() => {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => showToast("Link copied to clipboard!"))
+        .catch(() => prompt("Copy this link:", text));
+    } else {
+      prompt("Copy this link:", text);
+    }
+  } catch {
     prompt("Copy this link:", text);
-  });
+  }
 }
 
 function escapeHtml(str) {
@@ -168,19 +195,20 @@ function escapeHtml(str) {
 }
 
 async function checkRevealToken() {
-  const token = new URLSearchParams(window.location.search).get("token");
-  if (!token) return;
-
-  const revealTabBtn = document.getElementById("revealTabBtn");
-  revealTabBtn.style.display = "inline-block";
-  switchTab("reveal");
-
-  const container = document.getElementById("revealContent");
-  container.innerHTML = `<p style="color:var(--muted);">Loading your secret match...</p>`;
-
   try {
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (!token) return;
+
+    const revealTabBtn = document.getElementById("revealTabBtn");
+    if (revealTabBtn) revealTabBtn.style.display = "inline-block";
+    switchTab("reveal");
+
+    const container = document.getElementById("revealContent");
+    if (!container) return;
+    container.innerHTML = `<p style="color:var(--muted);">Loading your secret match...</p>`;
+
     const res = await fetch(`/api/reveal?token=${encodeURIComponent(token)}`);
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) throw new Error(data.error || "Invalid link");
 
     container.innerHTML = `
@@ -204,14 +232,24 @@ async function checkRevealToken() {
       </div>
     `;
   } catch (err) {
-    container.innerHTML = `<p style="color:#f87171;">${escapeHtml(err.message)}</p>`;
+    const container = document.getElementById("revealContent");
+    if (container) {
+      container.innerHTML = `<p style="color:#f87171;">${escapeHtml(err.message || "Could not load match.")}</p>`;
+    }
   }
 }
 
 function revealMatch() {
-  document.getElementById("envelope").style.display = "none";
-  document.getElementById("revealedDetails").style.display = "block";
+  const envelope = document.getElementById("envelope");
+  const details = document.getElementById("revealedDetails");
+  if (envelope) envelope.style.display = "none";
+  if (details) details.style.display = "block";
 }
+
+window.addEventListener("unhandledrejection", (event) => {
+  event.preventDefault();
+  showToast(event.reason?.message || "Something went wrong.");
+});
 
 initSnow();
 fetchParticipants();
