@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa Secret Wishlists &amp; Draws</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="snow-container" id="snow"></div>
+
+  <div class="container">
+    <header>
+      <h1>Secret Santa Secret Wishlists</h1>
+      <p>Add secret wishlists, shuffle gift matches, and share private reveal links.</p>
+    </header>
+
+    <div class="tabs" id="navTabs">
+      <button class="tab-btn active" onclick="switchTab('draw')">Secret Draw &amp; Wishlists</button>
+      <button class="tab-btn" id="revealTabBtn" onclick="switchTab('reveal')" style="display:none;">Your Secret Match</button>
+    </div>
+
+    <section id="tab-draw" class="panel active">
+      <h2>Add Participants &amp; Secret Wishlists</h2>
+      <div class="form-grid">
+        <input type="text" id="pName" placeholder="Participant Name (e.g., Alex)" />
+        <input type="text" id="pBudget" placeholder="Budget / Note (optional, e.g., PHP 1,000 max)" />
+        <textarea id="pWish" class="full-width" placeholder="Secret wishlist or gift hints (e.g., Coffee mugs, sci-fi books, cozy socks)"></textarea>
+      </div>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="addParticipant()">+ Add Person</button>
+        <button class="btn btn-primary" onclick="generateDraw()">Shuffle &amp; Create Secret Links</button>
+      </div>
+
+      <div class="participant-list" id="participantList"></div>
+
+      <div class="links-output" id="linksOutput" style="display:none;">
+        <h2>Secret Reveal Links</h2>
+        <p style="color:var(--muted); font-size:0.9rem; margin-bottom:1rem;">
+          Send each person their private link below. It unlocks their assigned recipient and that person's secret wishlist.
+        </p>
+        <div id="linksContainer"></div>
+      </div>
+    </section>
+
+    <section id="tab-reveal" class="panel">
+      <div class="reveal-box" id="revealContent"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Copied to clipboard!</div>
+
+  <script src="script.js"></script>
+</body>
+</html>
